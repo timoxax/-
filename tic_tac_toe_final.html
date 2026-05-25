@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Крестики-Нолики: Вы (X) против Бота (O)</title>
+    <style>
+        :root {
+            --bg-dark: #1e272e;
+            --panel-bg: #2f3542;
+            --text-color: #ffffff;
+            --color-x: #ff4757;
+            --color-o: #2ed573;
+            --cell-bg: #3742fa;
+            --cell-hover: #5352ed;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        .game-container {
+            text-align: center;
+            background: var(--panel-bg);
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+            max-width: 400px;
+            width: 100%;
+        }
+
+        h1 {
+            margin-top: 0;
+            margin-bottom: 5px;
+            font-size: 1.8rem;
+            letter-spacing: 1px;
+        }
+
+        h2 {
+            font-size: 1rem;
+            color: #a4b0be;
+            margin-bottom: 20px;
+            font-weight: 400;
+        }
+
+        .status-panel {
+            margin-bottom: 20px;
+        }
+
+        .score-board {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 15px;
+        }
+
+        .score-box {
+            padding: 8px 15px;
+            border-radius: 8px;
+            font-weight: bold;
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        .player-x { color: var(--color-x); border: 1px solid var(--color-x); }
+        .player-o { color: var(--color-o); border: 1px solid var(--color-o); }
+
+        .status-message {
+            font-size: 1.2rem;
+            font-weight: 500;
+            height: 30px;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            gap: 10px;
+            margin: 0 auto 25px auto;
+            width: 300px;
+            height: 300px;
+        }
+
+        .cell {
+            background-color: var(--cell-bg);
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2.5rem;
+            font-weight: bold;
+            transition: background-color 0.2s, transform 0.1s;
+            user-select: none;
+        }
+
+        .cell:hover {
+            background-color: var(--cell-hover);
+            transform: scale(1.02);
+        }
+
+        .cell.x {
+            color: var(--color-x);
+            animation: appear 0.3s ease-in-out;
+        }
+
+        .cell.o {
+            color: var(--color-o);
+            animation: appear 0.3s ease-in-out;
+        }
+
+        @keyframes appear {
+            0% { transform: scale(0); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .cell.winner {
+            background-color: #ffa502 !important;
+            color: #fff !important;
+            box-shadow: 0 0 15px #ffa502;
+        }
+
+        .restart-btn {
+            background-color: #747d8c;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            font-size: 1rem;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+            width: 100%;
+        }
+
+        .restart-btn:hover {
+            background-color: #a4b0be;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <h1>Крестики-Нолики</h1>
+        <h2>Режим: Вы (X) против Бота (O)</h2>
+        
+        <div class="status-panel">
+            <div class="score-board">
+                <div class="score-box player-x">Вы (X): <span id="score-x">0</span></div>
+                <div class="score-box player-o">Бот (O): <span id="score-o">0</span></div>
+            </div>
+            <div id="game-status" class="status-message">Ваш ход (X)!</div>
+        </div>
+
+        <div id="game-board" class="board">
+            <div class="cell" data-index="0"></div>
+            <div class="cell" data-index="1"></div>
+            <div class="cell" data-index="2"></div>
+            <div class="cell" data-index="3"></div>
+            <div class="cell" data-index="4"></div>
+            <div class="cell" data-index="5"></div>
+            <div class="cell" data-index="6"></div>
+            <div class="cell" data-index="7"></div>
+            <div class="cell" data-index="8"></div>
+        </div>
+
+        <button id="btn-restart" class="restart-btn">Начать заново</button>
+    </div>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const cells = document.querySelectorAll(".cell");
+            const statusMessage = document.getElementById("game-status");
+            const btnRestart = document.getElementById("btn-restart");
+            const scoreXDisplay = document.getElementById("score-x");
+            const scoreODisplay = document.getElementById("score-o");
+
+            let gameActive = true;
+            let gameState = ["", "", "", "", "", "", "", "", ""];
+            let scoreX = 0;
+            let scoreO = 0;
+
+            const huPlayer = "X"; // Вы играете за X
+            const aiPlayer = "O"; // Бот играет за O
+
+            const winningConditions = [
+                [0, 1, 2], [3, 4, 5], [6, 7, 8],
+                [0, 3, 6], [1, 4, 7], [2, 5, 8],
+                [0, 4, 8], [2, 4, 6]
+            ];
+
+            function handleCellClick(event) {
+                const clickedCell = event.target;
+                const clickedCellIndex = parseInt(clickedCell.getAttribute("data-index"));
+
+                if (gameState[clickedCellIndex] !== "" || !gameActive || getCurrentPlayer() === aiPlayer) {
+                    return;
+                }
+
+                makeMove(clickedCellIndex, huPlayer);
+
+                if (gameActive) {
+                    triggerAiMove();
+                }
+            }
+
+            function triggerAiMove() {
+                statusMessage.textContent = "Думает Бот...";
+                setTimeout(() => {
+                    const bestMove = minimax(gameState, aiPlayer).index;
+                    makeMove(bestMove, aiPlayer);
+                }, 400); 
+            }
+
+            function makeMove(index, player) {
+                gameState[index] = player;
+                cells[index].textContent = player;
+                cells[index].classList.add(player.toLowerCase());
+
+                checkResult();
+            }
+
+            // Первый ход (0 заполненных ячеек) делает Игрок (X)
+            function getCurrentPlayer() {
+                const filledCells = gameState.filter(s => s !== "").length;
+                return filledCells % 2 === 0 ? "X" : "O";
+            }
+
+            function checkResult() {
+                let roundWon = false;
+                let winningLine = [];
+
+                for (let i = 0; i < winningConditions.length; i++) {
+                    const winCondition = winningConditions[i];
+                    let a = gameState[winCondition[0]];
+                    let b = gameState[winCondition[1]];
+                    let c = gameState[winCondition[2]];
+
+                    if (a === "" || b === "" || c === "") continue;
+                    if (a === b && b === c) {
+                        roundWon = true;
+                        winningLine = winCondition;
+                        break;
+                    }
+                }
+
+                if (roundWon) {
+                    gameActive = false;
+                    const winner = gameState[winningLine[0]];
+                    
+                    if (winner === huPlayer) {
+                        statusMessage.textContent = "Вы (X) победили! 🎉";
+                        statusMessage.style.color = "var(--color-x)";
+                        scoreX++;
+                        scoreXDisplay.textContent = scoreX;
+                    } else {
+                        statusMessage.textContent = "Бот (O) победил! 🤖";
+                        statusMessage.style.color = "var(--color-o)";
+                        scoreO++;
+                        scoreODisplay.textContent = scoreO;
+                    }
+                    winningLine.forEach(index => cells[index].classList.add("winner"));
+                    return;
+                }
+
+                if (!gameState.includes("")) {
+                    statusMessage.textContent = "Ничья! 🤝";
+                    statusMessage.style.color = "#ffffff";
+                    gameActive = false;
+                    return;
+                }
+
+                if (getCurrentPlayer() === huPlayer) {
+                    statusMessage.textContent = "Ваш ход (X)!";
+                    statusMessage.style.color = "#ffffff";
+                }
+            }
+
+            function checkWin(board, player) {
+                return winningConditions.some(condition => {
+                    return condition.every(index => board[index] === player);
+                });
+            }
+
+            function minimax(newBoard, player) {
+                const availSpots = newBoard.reduce((acc, val, idx) => {
+                    if (val === "") acc.push(idx);
+                    return acc;
+                }, []);
+
+                if (checkWin(newBoard, huPlayer)) {
+                    return { score: -10 };
+                } else if (checkWin(newBoard, aiPlayer)) {
+                    return { score: 10 };
+                } else if (availSpots.length === 0) {
+                    return { score: 0 };
+                }
+
+                const moves = [];
+
+                for (let i = 0; i < availSpots.length; i++) {
+                    const move = {};
+                    move.index = availSpots[i];
+
+                    newBoard[availSpots[i]] = player;
+
+                    if (player === aiPlayer) {
+                        const result = minimax(newBoard, huPlayer);
+                        move.score = result.score;
+                    } else {
+                        const result = minimax(newBoard, aiPlayer);
+                        move.score = result.score;
+                    }
+
+                    newBoard[availSpots[i]] = "";
+                    moves.push(move);
+                }
+
+                let bestMove;
+                if (player === aiPlayer) {
+                    let bestScore = -10000;
+                    for (let i = 0; i < moves.length; i++) {
+                        if (moves[i].score > bestScore) {
+                            bestScore = moves[i].score;
+                            bestMove = i;
+                        }
+                    }
+                } else {
+                    let bestScore = 10000;
+                    for (let i = 0; i < moves.length; i++) {
+                        if (moves[i].score < bestScore) {
+                            bestScore = moves[i].score;
+                            bestMove = i;
+                        }
+                    }
+                }
+
+                return moves[bestMove];
+            }
+
+            function restartGame() {
+                gameActive = true;
+                gameState = ["", "", "", "", "", "", "", "", ""];
+                statusMessage.textContent = "Ваш ход (X)!";
+                statusMessage.style.color = "#ffffff";
+                cells.forEach(cell => {
+                    cell.textContent = "";
+                    cell.className = "cell";
+                });
+            }
+
+            cells.forEach(cell => cell.addEventListener("click", handleCellClick));
+            btnRestart.addEventListener("click", restartGame);
+        });
+    </script>
+</body>
+</html>
